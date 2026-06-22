@@ -91,14 +91,34 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 ASGI_APPLICATION = 'config.asgi.application'
 
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            "hosts": [("127.0.0.1", 6379)],
+import redis
+_redis_available = False
+try:
+    _redis_url = os.getenv('REDIS_CACHE_URL', 'redis://127.0.0.1:6379/2')
+    # Parse the host and port from URL or use default
+    _r = redis.Redis(host="127.0.0.1", port=6379, socket_timeout=1)
+    _r.ping()
+    _redis_available = True
+except Exception:
+    print("WARNING: Redis is not running. Falling back to InMemoryChannelLayer and LocMemCache.")
+    pass
+
+if _redis_available:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {
+                "hosts": [("127.0.0.1", 6379)],
+            },
         },
-    },
-}
+    }
+else:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        },
+    }
+
 
 
 # Database
@@ -221,12 +241,20 @@ CORS_ALLOW_CREDENTIALS = True
 # ============================================================
 # Cache Configuration (Redis Shared Cache)
 # ============================================================
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": os.getenv('REDIS_CACHE_URL', 'redis://127.0.0.1:6379/2'),
+if _redis_available:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": os.getenv('REDIS_CACHE_URL', 'redis://127.0.0.1:6379/2'),
+        }
     }
-}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "mindmate-local-cache",
+        }
+    }
 
 
 # ============================================================

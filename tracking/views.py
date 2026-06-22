@@ -152,7 +152,7 @@ class DailyJournalView(views.APIView):
             return Response(JournalEntrySerializer(journal).data, status=status.HTTP_200_OK)
         return Response({'detail': 'No journal recorded for today.'}, status=status.HTTP_404_NOT_FOUND)
 
-    @extend_schema(request=JournalEntrySerializer, responses={200: JournalEntrySerializer})
+    @extend_schema(request=JournalEntrySerializer, responses={201: JournalEntrySerializer})
     def post(self, request):
         serializer = JournalEntrySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -160,25 +160,23 @@ class DailyJournalView(views.APIView):
         user = request.user
         today = timezone.localdate()
         new_content = serializer.validated_data['content']
+        share_with_doctor = serializer.validated_data.get('share_with_doctor', True)
         
         with transaction.atomic():
-            journal, created = JournalEntry.objects.get_or_create(
-                user=user, entry_date=today,
-                defaults={'content': new_content}
+            journal = JournalEntry.objects.create(
+                user=user,
+                entry_date=today,
+                content=new_content,
+                share_with_doctor=share_with_doctor
             )
-            if not created:
-                # Append to existing journal
-                time_now = timezone.localtime().strftime("%H:%M")
-                journal.content += f"\n\n--- {time_now} ---\n{new_content}"
-                journal.save()
             
             progress = get_or_create_daily_progress(user, today)
             progress.journal_completed = True
             progress.save()
             _maybe_send_daily_tip(user, progress)
 
-        logger.info(f"[TRACKING] User {user.user_id} {'created' if created else 'updated'} journal for {today}.")
-        return Response(JournalEntrySerializer(journal).data, status=status.HTTP_200_OK if not created else status.HTTP_201_CREATED)
+        logger.info(f"[TRACKING] User {user.user_id} created new journal entry for {today}.")
+        return Response(JournalEntrySerializer(journal).data, status=status.HTTP_201_CREATED)
 
 
 class DailyProgressView(views.APIView):

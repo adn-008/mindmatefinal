@@ -66,12 +66,23 @@ for profile in doctor_profiles:
         doc.status = 'approved'
         doc.is_active = True
         doc.save()
-        # Clear old tags
-        DoctorConditionTag.objects.filter(doctor=doc).delete()
-        DoctorConditionTag.objects.create(doctor=doc, condition=profile['condition'])
-        print(f"  ✅ {doc.full_name} → {profile['specialization']}")
+        print(f"  [OK] Updated doctor: {doc.full_name} -> {profile['specialization']}")
     except Doctor.DoesNotExist:
-        print(f"  ⚠️  Doctor {profile['email']} not found, skipping...")
+        doc = Doctor.objects.create(
+            email=profile['email'],
+            full_name=profile['full_name'],
+            specialization=profile['specialization'],
+            bio=profile['bio'],
+            status='approved',
+            is_active=True
+        )
+        doc.set_password('Test1234!')
+        doc.save()
+        print(f"  [OK] Created doctor: {doc.full_name} -> {profile['specialization']}")
+        
+    # Clear old tags
+    DoctorConditionTag.objects.filter(doctor=doc).delete()
+    DoctorConditionTag.objects.create(doctor=doc, condition=profile['condition'])
 
 # ============================================================
 # STEP 2: Create Demo Users
@@ -167,9 +178,9 @@ for user_data in demo_users:
     if created:
         user.set_password(user_data['password'])
         user.save()
-        print(f"  ✅ Created user: {user.email}")
+        print(f"  [OK] Created user: {user.email}")
     else:
-        print(f"  ℹ️  User exists: {user.email}")
+        print(f"  [INFO] User exists: {user.email}")
 
     # Link to their doctor
     try:
@@ -183,14 +194,14 @@ for user_data in demo_users:
             defaults={'status': 'active', 'request': req}
         )
         if created_rel:
-            print(f"    🔗 Linked to {doctor.full_name}")
+            print(f"    [LINK] Linked to {doctor.full_name}")
         # Enable journal sharing
         JournalSharingPermission.objects.get_or_create(
             user=user, doctor=doctor,
             defaults={'share_full_journal': True, 'share_analysis_only': False}
         )
     except Doctor.DoesNotExist:
-        print(f"    ⚠️  Doctor {user_data['doctor_email']} not found")
+        print(f"    [WARN] Doctor {user_data['doctor_email']} not found")
 
     # Get questionnaire types
     qtypes = {qt.code.replace('-', ''): qt for qt in QuestionnaireType.objects.filter(is_active=True)}
@@ -260,9 +271,9 @@ for user_data in demo_users:
             }
         )
 
-    print(f"    📊 Generated 30 days of data for {user.full_name}")
+    print(f"    [STATS] Generated 30 days of data for {user.full_name}")
 
-print("\n✅ Demo data setup complete!")
+print("\n[SUCCESS] Demo data setup complete!")
 print("\nDemo Users:")
 for u in demo_users:
-    print(f"  📧 {u['email']} | 🔑 {u['password']} | 🏥 {u['condition'].upper()}")
+    print(f"  Email: {u['email']} | Pass: {u['password']} | Condition: {u['condition'].upper()}")

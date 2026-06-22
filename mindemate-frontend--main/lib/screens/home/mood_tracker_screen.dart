@@ -180,9 +180,10 @@ class _MoodTrackerScreenState extends ConsumerState<MoodTrackerScreen> {
                         boxShadow: isSelected
                             ? [
                                 BoxShadow(
-                                  color: Colors.black12,
+                                  color: AppColors.primary.withValues(alpha: 0.25),
                                   blurRadius: 20,
-                                  offset: const Offset(0, 10),
+                                  offset: const Offset(0, 8),
+                                  spreadRadius: 1,
                                 )
                               ]
                             : null,

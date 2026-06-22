@@ -5,11 +5,7 @@ import 'core/theme/app_theme.dart';
 import 'screens/auth/auth_gate.dart';
 
 void main() {
-  runApp(
-    const ProviderScope(
-      child: MindMateApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: MindMateApp()));
 }
 
 class MindMateApp extends StatelessWidget {

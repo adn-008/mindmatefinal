@@ -28,12 +28,13 @@ class JournalNotifier extends StateNotifier<AsyncValue<JournalEntryModel?>> {
     }
   }
 
-  Future<bool> recordJournal(String content) async {
+  Future<bool> recordJournal(String content, bool shareWithDoctor) async {
     try {
       final response = await _apiClient.post(
         '/tracking/journal/',
         data: {
           'content': content,
+          'share_with_doctor': shareWithDoctor,
         },
       );
       if (response.statusCode == 200 || response.statusCode == 201) {

@@ -1,0 +1,3 @@
+[submodule "external/RaedRepo"]
+	path = external/RaedRepo
+	url = https://github.com/qusay13/RaedRepo.git

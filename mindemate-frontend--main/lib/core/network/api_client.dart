@@ -13,7 +13,8 @@ class ApiClient {
   final SecureStorageService _secureStorage;
   late final Dio _dio;
 
-  ApiClient({required SecureStorageService secureStorage}) : _secureStorage = secureStorage {
+  ApiClient({required SecureStorageService secureStorage})
+    : _secureStorage = secureStorage {
     _dio = Dio(
       BaseOptions(
         baseUrl: Environment.baseUrl,
@@ -56,7 +57,7 @@ class ApiClient {
               final token = await _secureStorage.getAccessToken();
               final options = error.requestOptions;
               options.headers['Authorization'] = 'Bearer $token';
-              
+
               try {
                 final response = await _dio.fetch(options);
                 return handler.resolve(response);
@@ -85,7 +86,11 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    return await _dio.get(path, queryParameters: queryParameters, options: options);
+    return await _dio.get(
+      path,
+      queryParameters: queryParameters,
+      options: options,
+    );
   }
 
   Future<Response> post(
@@ -94,7 +99,12 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    return await _dio.post(path, data: data, queryParameters: queryParameters, options: options);
+    return await _dio.post(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+    );
   }
 
   Future<Response> patch(
@@ -103,7 +113,12 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    return await _dio.patch(path, data: data, queryParameters: queryParameters, options: options);
+    return await _dio.patch(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+    );
   }
 
   Future<Response> put(
@@ -112,7 +127,12 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    return await _dio.put(path, data: data, queryParameters: queryParameters, options: options);
+    return await _dio.put(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+    );
   }
 
   Future<Response> delete(
@@ -121,6 +141,11 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    return await _dio.delete(path, data: data, queryParameters: queryParameters, options: options);
+    return await _dio.delete(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+    );
   }
 }

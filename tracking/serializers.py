@@ -33,7 +33,7 @@ class DailyMoodSerializer(serializers.ModelSerializer):
 class JournalEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = JournalEntry
-        fields = ['journal_id', 'content', 'entry_date', 'created_at', 'updated_at']
+        fields = ['journal_id', 'content', 'share_with_doctor', 'entry_date', 'created_at', 'updated_at']
         read_only_fields = ['journal_id', 'entry_date', 'created_at', 'updated_at']
 
 from datetime import timedelta

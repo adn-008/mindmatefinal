@@ -1,15 +1,20 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/environment.dart';
 import '../../core/theme/app_colors.dart';
 import 'mood_tracker_screen.dart';
 import '../questionnaire/evaluation_screen.dart';
 import '../journal/journal_screen.dart';
 import '../journal/journal_history_screen.dart';
+import '../journal/weekly_journal_screen.dart';
 import '../profile/user_profile_screen.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/mood_tracking/progress_provider.dart';
 import '../../features/analysis/analysis_provider.dart';
+import '../../features/quotes/quotes_provider.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -19,6 +24,8 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  bool _weeklyJournalLocked = false;
+
   @override
   void initState() {
     super.initState();
@@ -31,12 +38,48 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     await ref.read(dailyProgressProvider.notifier).fetchProgress();
     await ref.read(dailyTipProvider.notifier).fetchDailyTip();
     await ref.read(analysisProvider.notifier).fetchAnalysis();
+    
+    // Refresh weekly journal lock status
+    try {
+      const storage = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+      final jsonString = await storage.read(key: 'weekly_journals_key');
+      if (jsonString != null) {
+        final List<dynamic> list = json.decode(jsonString);
+        if (list.isNotEmpty) {
+          final lastDateStr = list.first['created_at'] as String;
+          final lastDate = DateTime.parse(lastDateStr);
+          final nextAllowedTime = lastDate.add(const Duration(days: 7));
+          if (mounted) {
+            setState(() {
+              _weeklyJournalLocked = DateTime.now().isBefore(nextAllowedTime);
+            });
+          }
+          return;
+        }
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _weeklyJournalLocked = false;
+      });
+    }
+  }
+
+  double _getFontSizeForVerse(String verse) {
+    if (verse.length < 30) {
+      return 26.0;
+    } else if (verse.length < 50) {
+      return 21.0;
+    } else {
+      return 18.0;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     final progressState = ref.watch(dailyProgressProvider);
+    final quranQuote = ref.watch(quranQuoteProvider);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -59,15 +102,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => const UserProfileScreen()),
+                  MaterialPageRoute(
+                    builder: (context) => const UserProfileScreen(),
+                  ),
                 ).then((_) => _refreshAllData());
               },
               child: CircleAvatar(
                 backgroundColor: AppColors.primaryContainer,
-                backgroundImage: auth.user?.profileImage != null && auth.user!.profileImage!.isNotEmpty
-                    ? NetworkImage(Environment.getFullImageUrl(auth.user!.profileImage))
+                backgroundImage:
+                    auth.user?.profileImage != null &&
+                        auth.user!.profileImage!.isNotEmpty
+                    ? NetworkImage(
+                        Environment.getFullImageUrl(auth.user!.profileImage),
+                      )
                     : null,
-                child: auth.user?.profileImage == null || auth.user!.profileImage!.isEmpty
+                child:
+                    auth.user?.profileImage == null ||
+                        auth.user!.profileImage!.isEmpty
                     ? Text(
                         auth.user?.fullName.isNotEmpty == true
                             ? auth.user!.fullName[0].toUpperCase()
@@ -80,27 +131,31 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     : null,
               ),
             ),
-          )
+          ),
         ],
       ),
       body: progressState.when(
         data: (progress) {
           final completedCount = progress != null
               ? (progress.moodCompleted ? 1 : 0) +
-                  (progress.journalCompleted ? 1 : 0) +
-                  (progress.questionnaireCompleted ? 1 : 0)
+                    (progress.journalCompleted ? 1 : 0) +
+                    (progress.questionnaireCompleted ? 1 : 0)
               : 0;
 
           final moodComplete = progress?.moodCompleted ?? false;
           final journalComplete = progress?.journalCompleted ?? false;
-          final questionnaireComplete = progress?.questionnaireCompleted ?? false;
+          final questionnaireComplete =
+              progress?.questionnaireCompleted ?? false;
 
           return RefreshIndicator(
             onRefresh: _refreshAllData,
             color: AppColors.primary,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 24.0,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -116,25 +171,66 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     textAlign: TextAlign.right,
                   ),
                   const SizedBox(height: 8),
-                  RichText(
-                    textAlign: TextAlign.right,
-                    text: const TextSpan(
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.onSurface,
+                  Container(
+                    margin: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 20,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          AppColors.primary.withValues(alpha: 0.08),
+                          AppColors.primary.withValues(alpha: 0.02),
+                        ],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
                       ),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.15),
+                        width: 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        TextSpan(text: 'جد '),
-                        TextSpan(
-                          text: 'هدوءك الداخلي',
-                          style: TextStyle(
-                            fontStyle: FontStyle.italic,
-                            fontWeight: FontWeight.normal,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Icon(
+                              Icons.format_quote_rounded,
+                              color: AppColors.primary.withValues(alpha: 0.25),
+                              size: 24,
+                            ),
+                            const Icon(
+                              Icons.menu_book_rounded,
+                              color: AppColors.primary,
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          quranQuote.verse,
+                          style: GoogleFonts.ibmPlexSansArabic(
+                            fontSize: _getFontSizeForVerse(quranQuote.verse),
+                            fontWeight: FontWeight.bold,
+                            height: 1.6,
+                            color: AppColors.onSurface,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          '— ${quranQuote.surah}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
                             color: AppColors.primary,
                           ),
+                          textAlign: TextAlign.left,
                         ),
-                        TextSpan(text: ' اليوم.'),
                       ],
                     ),
                   ),
@@ -177,7 +273,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         child: Container(
                           height: 10,
                           decoration: BoxDecoration(
-                            color: completedCount >= 1 ? AppColors.primary : AppColors.surfaceContainerHighest,
+                            color: completedCount >= 1
+                                ? AppColors.primary
+                                : AppColors.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(5),
                           ),
                         ),
@@ -187,7 +285,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         child: Container(
                           height: 10,
                           decoration: BoxDecoration(
-                            color: completedCount >= 2 ? AppColors.primary : AppColors.surfaceContainerHighest,
+                            color: completedCount >= 2
+                                ? AppColors.primary
+                                : AppColors.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(5),
                           ),
                         ),
@@ -197,7 +297,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         child: Container(
                           height: 10,
                           decoration: BoxDecoration(
-                            color: completedCount >= 3 ? AppColors.primary : AppColors.surfaceContainerHighest,
+                            color: completedCount >= 3
+                                ? AppColors.primary
+                                : AppColors.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(5),
                           ),
                         ),
@@ -238,7 +340,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const MoodTrackerScreen()),
+                        MaterialPageRoute(
+                          builder: (context) => const MoodTrackerScreen(),
+                        ),
                       ).then((_) => _refreshAllData());
                     },
                   ),
@@ -251,12 +355,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ? 'شكرًا لمشاركتك! 📝'
                         : 'تقييمات سريعة لمتابعة صحتك النفسية بدقة.',
                     icon: '📝',
-                    bgColor: questionnaireComplete ? null : AppColors.surfaceContainerLowest,
+                    bgColor: questionnaireComplete
+                        ? null
+                        : AppColors.surfaceContainerLowest,
                     gradientColors: questionnaireComplete
                         ? [AppColors.secondary, const Color(0xFF8DE8C7)]
                         : null,
-                    borderColor: questionnaireComplete ? null : AppColors.primary.withValues(alpha: 0.1),
-                    textColor: questionnaireComplete ? AppColors.onPrimary : AppColors.onSurface,
+                    borderColor: questionnaireComplete
+                        ? null
+                        : AppColors.primary.withValues(alpha: 0.1),
+                    textColor: questionnaireComplete
+                        ? AppColors.onPrimary
+                        : AppColors.onSurface,
                     subtitleColor: questionnaireComplete
                         ? AppColors.onPrimary.withValues(alpha: 0.8)
                         : AppColors.onSurfaceVariant,
@@ -264,10 +374,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ? AppColors.onPrimary.withValues(alpha: 0.2)
                         : AppColors.primaryContainer.withValues(alpha: 0.3),
                     onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const EvaluationScreen()),
-                      ).then((_) => _refreshAllData());
+                      if (questionnaireComplete) {
+                        _showAlreadyCompletedDialog(context);
+                      } else {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const EvaluationScreen(),
+                          ),
+                        ).then((_) => _refreshAllData());
+                      }
                     },
                   ),
                   const SizedBox(height: 20),
@@ -279,12 +395,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ? 'تم حفظ أفكارك اليومية ✍️'
                         : 'مساحة خاصة للتعبير عن أفكارك وتأملاتك.',
                     icon: '✍️',
-                    bgColor: journalComplete ? null : AppColors.surfaceContainerLow,
+                    bgColor: journalComplete
+                        ? null
+                        : AppColors.surfaceContainerLow,
                     gradientColors: journalComplete
                         ? [AppColors.secondary, const Color(0xFF8DE8C7)]
                         : null,
-                    borderColor: journalComplete ? null : AppColors.outlineVariant.withValues(alpha: 0.1),
-                    textColor: journalComplete ? AppColors.onPrimary : AppColors.onSurface,
+                    borderColor: journalComplete
+                        ? null
+                        : AppColors.outlineVariant.withValues(alpha: 0.1),
+                    textColor: journalComplete
+                        ? AppColors.onPrimary
+                        : AppColors.onSurface,
                     subtitleColor: journalComplete
                         ? AppColors.onPrimary.withValues(alpha: 0.8)
                         : AppColors.onSurfaceVariant,
@@ -294,7 +416,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const JournalScreen()),
+                        MaterialPageRoute(
+                          builder: (context) => const JournalScreen(),
+                        ),
                       ).then((_) => _refreshAllData());
                     },
                   ),
@@ -305,10 +429,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       onPressed: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (context) => const JournalHistoryScreen()),
+                          MaterialPageRoute(
+                            builder: (context) => const JournalHistoryScreen(),
+                          ),
                         );
                       },
-                      icon: const Icon(Icons.menu_book_outlined, color: AppColors.primary, size: 18),
+                      icon: const Icon(
+                        Icons.menu_book_outlined,
+                        color: AppColors.primary,
+                        size: 18,
+                      ),
                       label: const Text(
                         'سجل اليوميات السابقة',
                         style: TextStyle(
@@ -318,6 +448,42 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  _buildActionCard(
+                    context: context,
+                    title: 'المذكرات الأسبوعية',
+                    subtitle: _weeklyJournalLocked
+                        ? 'مكتملة للأسبوع الحالي ✨'
+                        : 'مساحة خاصة للتأمل الأسبوعي المكتوب مرة كل 7 أيام.',
+                    icon: '📅',
+                    bgColor: _weeklyJournalLocked
+                        ? null
+                        : AppColors.surfaceContainerLow,
+                    gradientColors: _weeklyJournalLocked
+                        ? [AppColors.secondary, const Color(0xFF8DE8C7)]
+                        : null,
+                    borderColor: _weeklyJournalLocked
+                        ? null
+                        : AppColors.outlineVariant.withValues(alpha: 0.1),
+                    textColor: _weeklyJournalLocked
+                        ? AppColors.onPrimary
+                        : AppColors.onSurface,
+                    subtitleColor: _weeklyJournalLocked
+                        ? AppColors.onPrimary.withValues(alpha: 0.8)
+                        : AppColors.onSurfaceVariant,
+                    iconBgColor: _weeklyJournalLocked
+                        ? AppColors.onPrimary.withValues(alpha: 0.2)
+                        : AppColors.primaryContainer.withValues(alpha: 0.4),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const WeeklyJournalScreen(),
+                        ),
+                      ).then((_) => _refreshAllData());
+                    },
                   ),
                 ],
               ),
@@ -331,11 +497,80 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('فشل تحميل البيانات اليومية', style: TextStyle(color: AppColors.error)),
+              const Text(
+                'فشل تحميل البيانات اليومية',
+                style: TextStyle(color: AppColors.error),
+              ),
               const SizedBox(height: 8),
               ElevatedButton(
                 onPressed: _refreshAllData,
                 child: const Text('إعادة المحاولة'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAlreadyCompletedDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: AppColors.primary.withValues(alpha: 0.2),
+              width: 1.5,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'تنبيه',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              const Divider(),
+              const SizedBox(height: 16),
+              const Text(
+                'لقد ادخلت الاستبيان اليوم من قبل!',
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.5,
+                  color: AppColors.onSurface,
+                  fontWeight: FontWeight.w500,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'حسناً',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
               ),
             ],
           ),
@@ -379,7 +614,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   : Colors.black.withValues(alpha: 0.05),
               blurRadius: 20,
               offset: const Offset(0, 10),
-            )
+            ),
           ],
         ),
         child: Row(
@@ -419,10 +654,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Center(
-                child: Text(
-                  icon,
-                  style: const TextStyle(fontSize: 32),
-                ),
+                child: Text(icon, style: const TextStyle(fontSize: 32)),
               ),
             ),
           ],
@@ -521,7 +753,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 color: Colors.black12,
                 blurRadius: 20,
                 offset: Offset(0, 10),
-              )
+              ),
             ],
           ),
           child: Column(
@@ -531,7 +763,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: riskColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
@@ -556,7 +791,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                       ),
                       SizedBox(width: 8),
-                      Icon(Icons.auto_awesome, color: AppColors.primary, size: 18),
+                      Icon(
+                        Icons.auto_awesome,
+                        color: AppColors.primary,
+                        size: 18,
+                      ),
                     ],
                   ),
                 ],
@@ -567,9 +806,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   Expanded(
                     child: Column(
                       children: [
-                        _buildDomainBar('القلق', latestDaily.anxietyScore, const Color(0xFF00F2FF)),
-                        _buildDomainBar('الاكتئاب', latestDaily.depressionScore, const Color(0xFFF472B6)),
-                        _buildDomainBar('التوتر', latestDaily.stressScore, const Color(0xFFF59E0B)),
+                        _buildDomainBar(
+                          'القلق',
+                          latestDaily.anxietyScore,
+                          const Color(0xFF00F2FF),
+                        ),
+                        _buildDomainBar(
+                          'الاكتئاب',
+                          latestDaily.depressionScore,
+                          const Color(0xFFF472B6),
+                        ),
+                        _buildDomainBar(
+                          'التوتر',
+                          latestDaily.stressScore,
+                          const Color(0xFFF59E0B),
+                        ),
                       ],
                     ),
                   ),
@@ -590,10 +841,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final color = score >= 75
         ? const Color(0xFF34D399)
         : score >= 50
-            ? const Color(0xFFD29922)
-            : score >= 25
-                ? const Color(0xFFF97316)
-                : const Color(0xFFF85149);
+        ? const Color(0xFFD29922)
+        : score >= 25
+        ? const Color(0xFFF97316)
+        : const Color(0xFFF85149);
 
     return Stack(
       alignment: Alignment.center,
@@ -628,7 +879,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               ),
             ),
           ],
-        )
+        ),
       ],
     );
   }
@@ -642,7 +893,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         children: [
           Text(
             '${score.round()}%',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.onSurface),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: AppColors.onSurface,
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -661,7 +916,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             width: 60,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppColors.onSurfaceVariant,
+              ),
               textAlign: TextAlign.right,
             ),
           ),

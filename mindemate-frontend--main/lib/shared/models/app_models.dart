@@ -198,6 +198,7 @@ class MoodEntryModel {
 class JournalEntryModel {
   final String? journalId;
   final String content;
+  final bool shareWithDoctor;
   final String? entryDate;
   final String? createdAt;
   final String? updatedAt;
@@ -205,6 +206,7 @@ class JournalEntryModel {
   JournalEntryModel({
     this.journalId,
     required this.content,
+    this.shareWithDoctor = true,
     this.entryDate,
     this.createdAt,
     this.updatedAt,
@@ -214,6 +216,7 @@ class JournalEntryModel {
     return JournalEntryModel(
       journalId: json['journal_id']?.toString(),
       content: json['content'] ?? '',
+      shareWithDoctor: json['share_with_doctor'] ?? true,
       entryDate: json['entry_date'],
       createdAt: json['created_at'],
       updatedAt: json['updated_at'],
@@ -223,6 +226,7 @@ class JournalEntryModel {
   Map<String, dynamic> toJson() {
     return {
       'content': content,
+      'share_with_doctor': shareWithDoctor,
     };
   }
 }

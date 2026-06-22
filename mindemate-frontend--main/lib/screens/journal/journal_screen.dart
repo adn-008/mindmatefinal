@@ -27,9 +27,12 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final todayJournal = ref.read(journalProvider).value;
       if (todayJournal != null) {
-        _contentController.text = todayJournal.content;
+        setState(() {
+          _doctorAccess = todayJournal.shareWithDoctor;
+        });
+      } else {
+        _fetchSharingPermissions();
       }
-      _fetchSharingPermissions();
     });
   }
 
@@ -87,7 +90,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       _isSaving = true;
     });
 
-    final success = await ref.read(journalProvider.notifier).recordJournal(content);
+    final success = await ref.read(journalProvider.notifier).recordJournal(content, _doctorAccess);
 
     if (mounted) {
       setState(() {
@@ -119,8 +122,10 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<JournalEntryModel?>>(journalProvider, (previous, next) {
       next.whenData((journal) {
-        if (journal != null && _contentController.text.isEmpty) {
-          _contentController.text = journal.content;
+        if (journal != null) {
+          setState(() {
+            _doctorAccess = journal.shareWithDoctor;
+          });
         }
       });
     });
@@ -218,7 +223,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                       const Icon(Icons.medical_services, color: AppColors.primary, size: 20),
                       const SizedBox(width: 8),
                       const Text(
-                        'وصول الطبيب',
+                        'مشاركة مع الطبيب',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -232,7 +237,6 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                             ? null
                             : (val) {
                                 setState(() => _doctorAccess = val);
-                                _updateSharingPermissions(val);
                               },
                         activeTrackColor: AppColors.primary,
                         inactiveThumbColor: AppColors.surfaceContainerLowest,
@@ -262,47 +266,6 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
               ),
               child: Column(
                 children: [
-                  // Editor Header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.secondary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'تم الحفظ والاتصال التلقائي نشط',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.2,
-                              color: AppColors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.format_italic, color: AppColors.onSurfaceVariant),
-                            onPressed: () {},
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.list, color: AppColors.onSurfaceVariant),
-                            onPressed: () {},
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const Divider(),
                   Expanded(
                     child: TextField(
                       controller: _contentController,
@@ -317,15 +280,14 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                       ),
                     ),
                   ),
-                  Align(
-                    alignment: Alignment.bottomLeft,
-                    child: _isSaving
-                        ? const CircularProgressIndicator(color: AppColors.primary)
-                        : PrimaryButton(
-                            text: 'إكمال المدخلة',
-                            onPressed: _handleSave,
-                          ),
-                  ),
+                  _isSaving
+                      ? const Center(
+                          child: CircularProgressIndicator(color: AppColors.primary),
+                        )
+                      : PrimaryButton(
+                          text: 'إكمال المدخلة',
+                          onPressed: _handleSave,
+                        ),
                 ],
               ),
             ),

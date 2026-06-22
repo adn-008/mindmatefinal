@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_colors.dart';
+import '../features/quotes/quotes_provider.dart';
 import 'home/dashboard_screen.dart';
 import 'analysis/analysis_screen.dart';
 import 'chat/chat_screen.dart';
 import 'chat/conversations_list_screen.dart';
 
-class MainScaffold extends StatefulWidget {
+class MainScaffold extends ConsumerStatefulWidget {
   const MainScaffold({super.key});
 
   @override
-  State<MainScaffold> createState() => _MainScaffoldState();
+  ConsumerState<MainScaffold> createState() => _MainScaffoldState();
 }
 
-class _MainScaffoldState extends State<MainScaffold> {
+class _MainScaffoldState extends ConsumerState<MainScaffold> {
   int _currentIndex = 0;
 
   final List<Widget> _screens = [
@@ -66,7 +68,14 @@ class _MainScaffoldState extends State<MainScaffold> {
               backgroundColor: AppColors.surfaceContainerLowest.withValues(alpha: 0.9),
               elevation: 0,
               selectedIndex: _currentIndex,
-              onDestinationSelected: (index) => setState(() => _currentIndex = index),
+              onDestinationSelected: (index) {
+                if (index == 0 && _currentIndex != 0) {
+                  Future.microtask(() {
+                    ref.read(quranQuoteProvider.notifier).nextQuote();
+                  });
+                }
+                setState(() => _currentIndex = index);
+              },
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined, color: AppColors.outline),

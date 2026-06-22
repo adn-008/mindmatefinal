@@ -123,6 +123,7 @@ class JournalEntry(models.Model):
     journal_id = models.AutoField(primary_key=True)
     user       = models.ForeignKey('accounts.User', on_delete=models.CASCADE, related_name='journal_entries')
     content    = models.TextField()
+    share_with_doctor = models.BooleanField(default=True)
     entry_date = models.DateField(default=timezone.localdate)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

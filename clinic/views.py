@@ -214,11 +214,11 @@ class DoctorPatientJournalHistoryView(generics.ListAPIView):
         try:
             perm = JournalSharingPermission.objects.get(user_id=patient_id, doctor=doctor)
             if not perm.share_full_journal:
-                return JournalEntry.objects.none() # Or return only allowed ones? Usually all or none.
+                return JournalEntry.objects.none()
         except JournalSharingPermission.DoesNotExist:
             return JournalEntry.objects.none()
 
-        return JournalEntry.objects.filter(user_id=patient_id).order_by('-entry_date')[:10]
+        return JournalEntry.objects.filter(user_id=patient_id, share_with_doctor=True).order_by('-entry_date')[:10]
 
 
 class DoctorPatientAnalysisListView(generics.ListAPIView):
